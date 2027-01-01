@@ -93,11 +93,26 @@ main{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns: minmax
 .seg button[aria-pressed=true]{color:white;background:linear-gradient(#24b7fa,#0587ed);text-shadow:0 .08em #1063c17d;box-shadow:0 .14em #036fcd,0 .22em .28em #126dcd33,inset 0 .11em #7ad8ff}
 #roster{display:flex;flex-direction:column;justify-content:center;gap:.67em;height:17.2em}
 .namebox,.player{position:relative;border-radius:1em;background:var(--pale);box-shadow:inset 0 0 0 .12em var(--edge);text-align:left}
-.namebox{padding:.32em .95em .32em .46em;gap:.85em;height:3.7em;cursor:text}
+.namebox{padding:.32em .55em .32em .46em;gap:.48em;height:3.7em}
+.namebox label{display:flex;align-items:center;gap:.53em;flex:1;min-width:0;cursor:text}
+.namebox label svg{flex-shrink:0}
+.namebox label>svg{width:1em;height:1em;color:#456483;opacity:.72;margin-right:.25em}
+.namebox:first-child label>svg{margin-right:.5em}
+.botcontrol,.quickbot,.botbadge{display:inline-flex;align-items:center;justify-content:center;gap:.35em;color:#3d5e80;font-size:.88em;font-weight:1000}
+.botcontrol{flex:none;padding:.55em .78em;background:#ffffffdb;box-shadow:0 .13em .16em #284d7924,inset 0 0 0 1px #416ca82e;border-radius:.77em}
+.botcontrol[aria-pressed=true],.botbadge{background:linear-gradient(#20a9f6,#057ddc);color:white;box-shadow:0 .12em #0862ac}
+.botcontrol svg,.quickbot svg,.botbadge svg{width:1.28em;height:1.28em}
+.botbadge{vertical-align:middle;border-radius:.55em;padding:.12em .43em;font-size:.72em;gap:.22em;margin-left:.5em}
+.quickbot{color:#0579c6;font-size:.94em}
+.quickbot:hover{text-decoration:underline}
+.actions .botnote{color:#0874bd;margin:0;text-align:center}
+.speed[aria-pressed=true]{background:#067dcd;color:white;box-shadow:0 .15em #00529c}
+.modecontrol{display:flex;align-items:center;justify-content:space-between;gap:.5em;margin:.55em 0}
+.modecontrol .row{min-width:0}
+.modecontrol .face{width:2.1em;height:2.1em}
 .namebox:focus-within{box-shadow:inset 0 0 0 .14em var(--pc)}
 .namebox input{font-size:1.13em;font-weight:1000;flex:1;outline:none}
 .namebox input::placeholder{color:inherit;opacity:1}
-.namebox>svg{width:1.19em;height:1.19em;color:#456483;opacity:.81}
 .face{width:3.02em;height:3.02em;justify-content:center;flex:none;border-radius:50%;position:relative;background:linear-gradient(150deg,#ffffff72,transparent 65%),var(--pc);box-shadow:inset 0 -.13em .14em #08124c33,0 .1em .21em #14296220}
 .face svg{width:98%;height:98%;filter:drop-shadow(0 .09em .07em #16365a42)}
 .primary,.secondary{width:100%;font-size:1.22em;font-weight:1000;border-radius:.9em;justify-content:center;gap:.48em;min-height:2.82em;letter-spacing:-.02em;padding:.35em .55em;flex-shrink:0}
@@ -210,6 +225,8 @@ button.entry .asset{height:2.7em;margin:0}
 'use strict';
 const $=s=>document.querySelector(s), panel=$('#panel'), dialog=$('#modal'), board=$('#board'), dicebox=$('#dicebox');
 const defs={
+bot:'<rect x="3.5" y="6.5" width="17" height="14" rx="4"/><path d="M12 6V3M1 12v4m22-4v4M8 12v1m8-1v1m-6 4h4"/><circle cx="12" cy="2.7" r=".9"/>',
+fast:'<path d="m3 5 8 7-8 7m10-14 8 7-8 7"/>',
 book:'<path d="M12 6C9 4 5 3.5 2 4.5v15Q6 18 12 20q6-2 10-.5v-15C18.5 3.5 15 4 12 6v14"/>',
 sound:'<path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3z"/><path d="M16 8q3.5 4 0 8M19 4.5q6 7.5 0 15"/>',
 muted:'<path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3z"/><path d="m16 9 6 6m0-6-6 6"/>',
@@ -303,6 +320,14 @@ const key='luckyBay-v1';
 function load(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function store(key,obj){try{if(obj==null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(obj))}catch{}}
 let S=load(key), sound=load(key+'sound')!==false, audio, busy=false, count=4, limit=10, names=['','','',''];
+let bots=[false,false,false,false], botTimer, fast=load(key+'fast')===true;
+const defaultName=(i,bot)=>bot?['Лис','Пингвин','Кваки','Луна'][i]:'Игрок '+(i+1);
+const botTurn=()=>Boolean(S&&S.phase!=='over'&&active().bot);
+const botBadge='<span class="botbadge">'+icon('bot')+'ИИ</span>';
+function botControl(i,on){
+ const hint=on?'Передать управление человеку':'Передать управление компьютеру';
+ return '<button class="botcontrol" aria-label="ИИ для игрока '+(i+1)+'" title="'+hint+'" aria-pressed="'+on+'" data-act="bot-'+i+'">'+icon('bot')+'ИИ</button>';
+}
 const active=()=>S.players[S.current];
 const own=i=>S?.lots[i];
 const holdings=i=>tiles.filter(t=>own(t.id)?.by===i);
@@ -360,9 +385,10 @@ function tokens(jump=false){
 function segment(act,items,sel){return '<div class="seg">'+items.map(n=>'<button aria-pressed="'+(n===sel)+'" data-act="'+act+'-'+n+'">'+(act==='count'?icon('user'):'')+n+'</button>').join('')+'</div>'}
 function setup(){
  panel.className='card';
+ const allBots=bots.slice(1,count).every(Boolean);
  panel.innerHTML='<div class="panelhead"><h2>Новая игра</h2><div class="deco">'+pair+'</div></div>'+
- '<div><div class="caption">Количество игроков</div>'+segment('count',[2,3,4],count)+'</div>'+
- '<div id="roster">'+colors.slice(0,count).map((_,i)=>'<label class="namebox" style="'+color(i)+'">'+face(i)+'<input autocomplete="off" maxlength="14" aria-label="Имя игрока '+(i+1)+'" data-id="'+i+'" placeholder="Игрок '+(i+1)+'" value="'+esc(names[i])+'">'+icon('pencil')+'</label>').join('')+'</div>'+
+ '<div><div class="caption line">Всего игроков '+button('solo',icon(allBots?'user':'bot')+(allBots?'Без ИИ':'Против ИИ'),'quickbot')+'</div>'+segment('count',[2,3,4],count)+'</div>'+
+ '<div id="roster">'+colors.slice(0,count).map((_,i)=>'<div class="namebox" style="'+color(i)+'"><label>'+face(i)+'<input autocomplete="off" maxlength="14" aria-label="Имя игрока '+(i+1)+'" data-id="'+i+'" placeholder="'+defaultName(i,bots[i])+'" value="'+esc(names[i])+'">'+icon('pencil')+'</label>'+(i?botControl(i,bots[i]):'')+'</div>').join('')+'</div>'+
  '<div><div class="caption">Количество раундов</div>'+segment('limit',[10,20,30],limit)+'</div>'+
  button('start',icon('play')+'Начать игру','primary startgame');
 }
@@ -372,7 +398,7 @@ function drawDice(d,rolling=false){
  dicebox.innerHTML=d?d.map(v=>'<span class="die" data-v="'+v+'" aria-label="'+v+'">'+dots[v].map(p=>'<i style="grid-area:'+Math.ceil(p/3)+'/'+((p-1)%3+1)+'"></i>').join('')+'</span>').join(''):'';
 }
 function startGame(){
- const players=names.slice(0,count).map((n,i)=>({name:n.trim()||'Игрок '+(i+1),cash:1200,pos:0,out:false}));
+ const players=names.slice(0,count).map((n,i)=>({name:n.trim()||defaultName(i,bots[i]),bot:bots[i],cash:1200,pos:0,out:false}));
  S={players,current:0,round:1,limit,phase:'roll',lots:{},jackpot:150,dice:null,log:[],built:false};
  record('Игра началась. У каждого по 1 200 монет.');
  render();chime();
@@ -429,18 +455,18 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function roll(){
  if(busy||S.phase!=='roll')return;
  busy=true;
- const p=active(),rnd=()=>1+Math.floor(Math.random()*6),d=[rnd(),rnd()],n=d[0]+d[1],short=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const p=active(),rnd=()=>1+Math.floor(Math.random()*6),d=[rnd(),rnd()],n=d[0]+d[1],short=matchMedia('(prefers-reduced-motion: reduce)').matches||(p.bot&&fast);
  S.dice=d;drawPanel();
  drawDice(d,true);
  if(!short){
-  for(let i=0;i<5;i++){tone(300+60*i,.045,0,'triangle');await sleep(84)}
+  for(let i=0;i<5;i++){tone(300+60*i,.045,0,'triangle');await sleep(p.bot?45:84)}
  }
  drawDice(d);
  record(p.name+' · '+d.join(' + ')+' → '+tiles[(p.pos+n)%28].name);
  for(let i=0;i<n;i++){
   p.pos=(p.pos+1)%28;
   if(!p.pos){p.cash+=200;record(p.name+' · Круг +200');chime()}
-  if(!short){tokens(true);tone(420+25*i,.07);await sleep(117)}
+  if(!short){tokens(true);tone(420+25*i,.07);await sleep(p.bot?70:117)}
  }
  arrive();busy=false;render();
 }
@@ -495,6 +521,63 @@ function finish(){
  S.phase='over';render();chime();showScores();
 }
 
+// Exact probability for one turn with two fair dice.
+function landingChance(from,to){
+ const distance=(to-from+tiles.length)%tiles.length;
+ return Math.max(0,6-Math.abs(7-distance))/36;
+}
+function botDecision(){
+ const p=active(),t=tiles[p.pos],mine=holdings(S.current);
+ const opponents=S.players.filter(q=>q!==p&&!q.out);
+ const rounds=S.limit-S.round;
+ const demand=a=>opponents.reduce((total,q)=>total+landingChance(q.pos,a.id),0);
+ const risk=tiles.reduce((v,a)=>{
+  const o=own(a.id);
+  return v+(o&&o.by!==S.current?landingChance(p.pos,a.id)*rent(a):0);
+ },0);
+ const reserve=rounds?Math.min(400,110+Math.round(risk*1.35)):0;
+ const completes=a=>mine.some(b=>b.group===a.group);
+ const affordable=a=>canVisit(a)&&p.cash-a.price>=(completes(a)?reserve*.28:reserve);
+ const value=a=>rent(a)*(.13+demand(a))*(completes(a)?2:1)+(completes(a)?150:0);
+ switch(S.phase){
+  case 'roll':{
+   const options=mine.filter(a=>upgradeAllowed(a)&&p.cash-a.price/2>=reserve);
+   const gain=a=>(rent(a,own(a.id).level+1)-rent(a))*(.12+demand(a));
+   const best=options.sort((a,b)=>gain(b)-gain(a))[0];
+   if(best)return ['up-'+best.id,'Улучшает «'+best.name+'»'];
+   return ['roll','Бросает кубики'];
+  }
+  case 'buy':
+   return affordable(t)?['buy','Покупает за '+t.price+' монет']:['next','Отказывается от покупки'];
+  case 'cruise':{
+   const best=tiles.filter(affordable).sort((a,b)=>value(b)-value(a))[0];
+   if(best&&(completes(best)||value(best)+rounds*opponents.length*rent(best)/28>100))
+    return ['visit-'+best.id,'Выбирает «'+best.name+'»'];
+   return ['bonus','Берёт 100 монет'];
+  }
+  case 'debt':{
+   if(!mine.length)return ['out','Объявляет банкротство'];
+   const due=S.bill.sum-p.cash;
+   // Prefer a sale that covers the bill without breaking a profitable pair.
+   const loss=a=>worth(a)-sellPrice(a)+rent(a)*(.15+demand(a))+
+    (mine.some(b=>a.id!==b.id&&a.group===b.group)?110:0)+Math.max(0,due-sellPrice(a))*.8;
+   const sale=mine.sort((a,b)=>loss(a)-loss(b))[0];
+   return ['sell-'+sale.id,'Продаёт «'+sale.name+'»'];
+  }
+  case 'end':return ['next','Передаёт ход'];
+ }
+}
+function scheduleBot(){
+ clearTimeout(botTimer);
+ if(!botTurn()||busy||dialog.open)return;
+ const delay=fast?180:S.phase==='end'?980:S.phase==='roll'?520:720;
+ botTimer=setTimeout(()=>{
+  if(!botTurn()||busy||dialog.open)return;
+  perform(botDecision()[0],true);
+ },delay);
+}
+dialog.addEventListener('close',scheduleBot);
+
 function drawPanel(){
  if(!S){setup();return}
  panel.className='card game';
@@ -523,14 +606,24 @@ function drawPanel(){
  }else{
   title=S.event.title;msg=S.event.msg;picture=asset(tiles[S.event.pic]);buttons=end;
  }
+ if(botTurn()){
+  const note=busy?'Бросает кубики':botDecision()[1];
+  if(!busy&&S.phase==='roll')msg=S.built?'Улучшение построено.':'Ход компьютера';
+  if(S.phase==='cruise')msg='Бонус или поездка к свободному зданию.';
+  if(S.phase==='buy')msg='Цена — '+t.price+' монет.';
+  if(S.phase==='debt')msg='Платёж — '+S.bill.sum+' монет.';
+  buttons='<button data-act="speed" class="secondary speed" aria-pressed="'+fast+'">'+icon('fast')+(fast?'Обычная скорость':'Ускорить ходы ИИ')+'</button>';
+  picture=picture||face(S.current);
+  buttons='<div class="turn botnote" role="status">'+esc(note)+'</div>'+buttons;
+ }
  const status=S.phase==='over'?'Финиш':S.phase==='roll'&&!busy?'Раунд '+S.round:'Ходит <b class="cut">'+esc(p.name)+'</b>';
  panel.innerHTML='<div class="line"><div class="round">Раунд '+S.round+' <span>/ '+S.limit+'</span></div><div class="row">'+iconButton('history','history','История ходов','small')+iconButton('menu','menu','Меню игры','small')+'</div></div>'+
- '<div class="players">'+S.players.map((q,i)=>'<button data-act="portfolio-'+i+'" style="'+color(i)+'" class="player '+(S.current===i&&S.phase!=='over'?'current ':'')+(q.out?'out':'')+'">'+face(i)+'<span class="info"><strong>'+esc(q.name)+'</strong>'+(q.out?'Выбыл':money(q.cash))+'</span><span class="owns">'+icon('home')+holdings(i).length+'</span></button>').join('')+'</div>'+
+ '<div class="players">'+S.players.map((q,i)=>'<button data-act="portfolio-'+i+'" style="'+color(i)+'" class="player '+(S.current===i&&S.phase!=='over'?'current ':'')+(q.out?'out':'')+'">'+face(i)+'<span class="info"><strong>'+esc(q.name)+(q.bot?botBadge:'')+'</strong>'+(q.out?'Выбыл':money(q.cash))+'</span><span class="owns">'+icon('home')+holdings(i).length+'</span></button>').join('')+'</div>'+
  (S.phase==='roll'&&!busy?'':'<div class="turn" style="'+color(S.current)+'">'+status+'</div>')+
  '<div class="action" aria-live="polite">'+picture+'<h3 class="playernote">'+esc(title)+'</h3><p>'+esc(msg)+'</p></div><div class="actions">'+buttons+'</div>';
 }
 function render(){
- drawBoard();drawPanel();drawDice(S?.dice);store(key,S);
+ drawBoard();drawPanel();drawDice(S?.dice);store(key,S);scheduleBot();
 }
 function modal(title,body){
  dialog.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+iconButton('close','close','Закрыть','small')+'</div>'+body;
@@ -544,6 +637,7 @@ function showScores(){
 }
 function rules(){
  modal('Как играть','<p>Играйте по очереди за одним ПК. Каждый начинает с 1 200 монет. Раунд заканчивается, когда все сделали ход.</p>'+
+ '<h3>Игра с компьютером</h3><p>Нажмите «Против ИИ», чтобы играть одному, или включите «ИИ» у отдельных соперников. Игрок 1 всегда управляет своей фишкой. Менять управление можно и в меню партии.</p><p>Компьютер сам делает ход по общим правилам. Его действия можно ускорить. Откройте историю ходов, чтобы увидеть все сделки.</p>'+
  '<h3>Цель игры</h3><p>К концу партии накопите самый большой капитал. Это деньги и полная стоимость зданий с улучшениями. Если все соперники выбыли, вы сразу побеждаете.</p>'+
  '<h3>Бросок и покупка</h3><p>Бросьте два кубика. Фишка движется по часовой стрелке. За проход через старт вы получаете 200 монет. Свободное здание можно купить. На чужом вы платите аренду владельцу.</p>'+
  '<h3>Как повысить аренду</h3><p>Соберите два здания с одинаковой полоской, чтобы удвоить аренду обоих. Базовая аренда равна 40% цены.</p><p>До броска нажмите на своё здание. Раз в ход можно повысить его уровень за половину начальной цены. На втором уровне аренда удваивается, на третьем утраивается. Бонус за пару действует дополнительно.</p>'+
@@ -564,10 +658,10 @@ function tileInfo(t){
   const sibling=tiles.find(a=>a.id!==t.id&&a.group===t.group);
   if(o)h+='<div class="entry">Владелец '+face(o.by)+'<span class="cut">'+esc(S.players[o.by].name)+'</span></div><div class="entry">Уровень '+(o.level+1)+' из 3</div>';
   h+='<div class="entry">Стоимость '+money(worth(t))+'</div><div class="entry">Аренда '+money(rent(t))+'</div><p>Соберите пару со зданием «'+sibling.name+'», чтобы удвоить аренду.</p>';
-  if(S?.phase==='cruise'&&canVisit(t))h+=button('visit-'+t.id,'Отправиться сюда');
-  if(S?.phase==='buy'&&active().pos===t.id&&canVisit(t))h+=button('buy','Купить за '+money(t.price));
-  if(o&&o.by===S.current&&S.phase==='debt')h+=button('sell-'+t.id,'Продать за '+money(sellPrice(t)));
-  if(o&&o.by===S.current&&o.level<2&&S.phase==='roll'){
+  if(!botTurn()&&S?.phase==='cruise'&&canVisit(t))h+=button('visit-'+t.id,'Отправиться сюда');
+  if(!botTurn()&&S?.phase==='buy'&&active().pos===t.id&&canVisit(t))h+=button('buy','Купить за '+money(t.price));
+  if(!botTurn()&&o&&o.by===S.current&&S.phase==='debt')h+=button('sell-'+t.id,'Продать за '+money(sellPrice(t)));
+  if(!botTurn()&&o&&o.by===S.current&&o.level<2&&S.phase==='roll'){
    h+='<p>После улучшения аренда составит '+rent(t,o.level+1)+' монет.</p>';
    if(S.built)h+='<p>В этом ходу вы уже улучшили здание.</p>';
    else h+=button('up-'+t.id,'Улучшить за '+money(t.price/2),'primary',!upgradeAllowed(t));
@@ -576,25 +670,42 @@ function tileInfo(t){
  modal(t.name,h);
 }
 function newGame(){
- count=S.players.length;limit=S.limit;names=S.players.map((p,i)=>p.name==='Игрок '+(i+1)?'':p.name);
+ count=S.players.length;limit=S.limit;bots=colors.map((_,i)=>Boolean(S.players[i]?.bot));
+ names=S.players.map((p,i)=>p.name===defaultName(i,p.bot)?'':p.name);
  while(names.length<4)names.push('');
  S=null;dialog.close();render();
 }
-function perform(a){
+function gameMenu(){
+ const list=S.players.map((p,i)=>i&&!p.out?'<div class="modecontrol"><span class="row">'+face(i)+'<span class="cut">'+esc(p.name)+'</span></span>'+botControl(i,Boolean(p.bot))+'</div>':'').join('');
+ modal('Меню игры','<p>Раунд '+S.round+' из '+S.limit+'</p>'+
+  (list&&S.phase!=='over'?'<h3>Управление соперниками</h3><p>Синяя кнопка означает, что фишкой управляет компьютер.</p>'+list:'')+
+  button('close','Продолжить')+'<p>Начав новую игру, вы завершите текущую партию.</p>'+button('new','Новая игра','secondary'));
+}
+function perform(a,automatic=false){
  const [act,num]=a.split('-'),n=+num,t=tiles[n];
  if(act==='sound'){sound=!sound;store(key+'sound',sound);tools();tone();return}
  if(act==='full'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return}
+ if(act==='speed'&&botTurn()){fast=!fast;store(key+'fast',fast);drawPanel();scheduleBot();return}
  if(busy)return;
- tone(490,.052);
+ if(!automatic)tone(490,.052);
  if(act==='close'){dialog.close();return}
  if(act==='rules'){rules();return}
  if(act==='tile'){tileInfo(t);return}
  if(!S){
+  if(act==='bot'&&n>0&&n<count){bots[n]=!bots[n];setup()}
+  if(act==='solo'){bots.fill(!bots.slice(1,count).every(Boolean),1);setup()}
   if(act==='count'){count=n;setup()}
   if(act==='limit'){limit=n;setup()}
   if(act==='start')startGame();
   return;
  }
+ if(act==='bot'&&n>0&&n<S.players.length&&S.phase!=='over'&&dialog.open){
+  const p=S.players[n];
+  p.bot=!p.bot;
+  record(p.name+' · Управление '+(p.bot?'передано ИИ':'возвращено игроку'));
+  render();gameMenu();return;
+ }
+ if(botTurn()!==automatic&&['roll','buy','next','bonus','visit','up','sell','out','sellList'].includes(act))return;
  switch(act){
  case 'roll':roll();break;
  case 'buy':dialog.close();buy();break;
@@ -609,7 +720,7 @@ function perform(a){
  case 'scores':showScores();break;
  case 'history':modal('История ходов',S.log.map(item=>'<div class="log"><span>'+item.round+' · </span>'+esc(item.text)+'</div>').join(''));break;
  case 'portfolio':portfolio(n);break;
- case 'menu':modal('Меню игры','<p>Раунд '+S.round+' из '+S.limit+'</p><p>Начав новую игру, вы завершите текущую партию.</p>'+button('close','Продолжить')+button('new','Новая игра','secondary'));break;
+ case 'menu':gameMenu();break;
  }
 }
 document.addEventListener('click',e=>{
